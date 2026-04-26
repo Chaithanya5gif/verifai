@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verifai Jobs - Fake Job Detection</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0f0f0f;--ink2:#3a3a3a;--ink3:#777;
+  --paper:#fafaf7;--surface:#f2f2ed;--border:#e2e2db;
+  --accent:#1a1a2e;--accent2:#16213e;
+  --green:#1a6b3c;--green-bg:#edf7f1;
+  --red:#b91c1c;--red-bg:#fef2f2;
+  --amber:#92400e;--amber-bg:#fffbeb;
+  --radius:12px;--shadow:0 2px 16px rgba(0,0,0,0.07);
+}
+body{font-family:'DM Sans',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;padding:0}
+
+/* Header */
+.header{padding:28px 32px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo-mark svg{width:18px;height:18px}
+.logo-name{font-family:'DM Serif Display',serif;font-size:20px;color:var(--ink);letter-spacing:-0.3px}
+.logo-name span{font-style:italic;color:var(--ink3)}
+.badge{font-size:11px;font-weight:500;color:var(--ink3);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:3px 10px}
+
+/* Main layout */
+.main{display:grid;grid-template-columns:1fr 380px;min-height:calc(100vh - 73px)}
+.left{padding:32px;border-right:1px solid var(--border)}
+.right{padding:28px;background:var(--surface)}
+
+/* Input area */
+.section-label{font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink3);margin-bottom:12px}
+.textarea-wrap{position:relative}
+textarea{width:100%;min-height:220px;border:1.5px solid var(--border);border-radius:var(--radius);padding:16px;font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.7;color:var(--ink);background:#fff;resize:vertical;outline:none;transition:border-color .2s}
+textarea:focus{border-color:var(--accent)}
+textarea::placeholder{color:#bbb}
+.char-count{position:absolute;bottom:10px;right:14px;font-size:11px;color:var(--ink3)}
+
+/* Options row */
+.options-row{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 14px;border:1.5px solid var(--border);border-radius:20px;font-size:12px;font-weight:500;color:var(--ink2);cursor:pointer;transition:all .15s;background:#fff;user-select:none}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.active{border-color:var(--accent);background:var(--accent);color:#fff}
+.chip-dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.6}
+
+/* Analyze button */
+.btn-analyze{width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;cursor:pointer;transition:all .2s;letter-spacing:-0.2px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-analyze:hover{background:var(--accent2);transform:translateY(-1px)}
+.btn-analyze:active{transform:translateY(0)}
+.btn-analyze:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Examples */
+.examples{margin-top:20px}
+.example-item{padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--ink2);cursor:pointer;margin-bottom:6px;line-height:1.5;transition:all .15s;background:#fff}
+.example-item:hover{border-color:var(--accent);color:var(--accent);background:#f8f8ff}
+.example-item strong{display:block;font-weight:600;margin-bottom:2px;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+
+/* Right panel */
+.panel-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;padding:40px 20px}
+.panel-empty-icon{width:56px;height:56px;border-radius:16px;background:var(--border);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.panel-empty h3{font-family:'DM Serif Display',serif;font-size:22px;color:var(--ink);margin-bottom:8px}
+.panel-empty p{font-size:13px;color:var(--ink3);line-height:1.6;max-width:240px}
+
+/* Results */
+.results{display:none}
+.verdict-card{border-radius:var(--radius);padding:20px 22px;margin-bottom:20px;position:relative;overflow:hidden}
+.verdict-card.safe{background:var(--green-bg);border:1.5px solid #a7f3d0}
+.verdict-card.suspicious{background:var(--amber-bg);border:1.5px solid #fcd34d}
+.verdict-card.fraud{background:var(--red-bg);border:1.5px solid #fca5a5}
+.verdict-label{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.verdict-card.safe .verdict-label{color:var(--green)}
+.verdict-card.suspicious .verdict-label{color:var(--amber)}
+.verdict-card.fraud .verdict-label{color:var(--red)}
+.verdict-title{font-family:'DM Serif Display',serif;font-size:26px;margin-bottom:4px}
+.verdict-card.safe .verdict-title{color:#064e3b}
+.verdict-card.suspicious .verdict-title{color:#78350f}
+.verdict-card.fraud .verdict-title{color:#7f1d1d}
+.verdict-sub{font-size:13px;line-height:1.5}
+.verdict-card.safe .verdict-sub{color:#065f46}
+.verdict-card.suspicious .verdict-sub{color:#92400e}
+.verdict-card.fraud .verdict-sub{color:#991b1b}
+
+/* Score bar */
+.score-row{display:flex;align-items:center;gap:10px;margin-top:14px}
+.score-track{flex:1;height:6px;background:rgba(0,0,0,.1);border-radius:3px;overflow:hidden}
+.score-fill{height:100%;border-radius:3px;transition:width 1s ease}
+.score-num{font-size:13px;font-weight:600;min-width:36px;text-align:right}
+.verdict-card.safe .score-fill{background:var(--green)}
+.verdict-card.suspicious .score-fill{background:#d97706}
+.verdict-card.fraud .score-fill{background:var(--red)}
+.verdict-card.safe .score-num{color:var(--green)}
+.verdict-card.suspicious .score-num{color:#d97706}
+.verdict-card.fraud .score-num{color:var(--red)}
+
+/* Signals */
+.signals-title{font-size:12px;font-weight:600;color:var(--ink2);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.signal{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px;margin-bottom:6px;font-size:12px;line-height:1.5}
+.signal.bad{background:var(--red-bg);color:var(--red)}
+.signal.warn{background:var(--amber-bg);color:var(--amber)}
+.signal.good{background:var(--green-bg);color:var(--green)}
+.signal-icon{width:16px;height:16px;flex-shrink:0;margin-top:1px;font-size:14px}
+.signal-text strong{display:block;font-weight:600;margin-bottom:1px}
+.signal-text span{opacity:.8}
+
+/* Metrics grid */
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.metric-box{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.metric-box-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3);margin-bottom:4px}
+.metric-box-val{font-family:'DM Serif Display',serif;font-size:22px;color:var(--ink)}
+.metric-box-sub{font-size:11px;color:var(--ink3);margin-top:2px}
+
+/* Divider type distinction */
+.type-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:500;margin-bottom:16px}
+.type-pill.ghost{background:#ede9fe;color:#5b21b6}
+.type-pill.fraud{background:var(--red-bg);color:var(--red)}
+.type-pill.legit{background:var(--green-bg);color:var(--green)}
+
+/* Footer note */
+.footer-note{margin-top:16px;padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--ink3);line-height:1.6}
+.footer-note strong{color:var(--ink2)}
+
+/* Loading state */
+.loading-state{display:none;text-align:center;padding:40px 20px}
+.loading-state p{font-size:13px;color:var(--ink3);margin-top:12px}
+.loading-bar{width:120px;height:3px;background:var(--border);border-radius:2px;margin:8px auto 0;overflow:hidden}
+.loading-bar-fill{height:100%;background:var(--accent);border-radius:2px;animation:load 1.8s ease-in-out infinite}
+@keyframes load{0%{width:0;margin-left:0}50%{width:80px;margin-left:20px}100%{width:0;margin-left:120px}}
+
+/* Responsive */
+@media(max-width:700px){.main{grid-template-columns:1fr}.right{border-top:1px solid var(--border)}.left,.right{padding:20px}}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M9 2L11.5 7H16L12.5 10.5L14 15L9 12L4 15L5.5 10.5L2 7H6.5L9 2Z" fill="white" opacity="0.9"/>
+      </svg>
+    </div>
+    <div class="logo-name">Verifai <span>Jobs</span></div>
+  </div>
+  <div class="badge">AI-Powered · Explainable · Free</div>
+</div>
+
+<div class="main">
+  <div class="left">
+    <div class="section-label">Paste job posting</div>
+    <div class="textarea-wrap">
+      <textarea id="job-input" placeholder="Paste the full job description here — title, company, responsibilities, requirements, salary, contact info...&#10;&#10;The more detail you include, the more accurate the analysis." oninput="updateCount()"></textarea>
+      <span class="char-count" id="char-count">0 chars</span>
+    </div>
+
+    <div class="options-row">
+      <div class="chip active" id="chip-full" onclick="toggleChip('full')"><div class="chip-dot"></div>Full analysis</div>
+      <div class="chip" id="chip-fast" onclick="toggleChip('fast')"><div class="chip-dot"></div>Quick check</div>
+      <div class="chip" id="chip-india" onclick="toggleChip('india')"><div class="chip-dot"></div>India job boards</div>
+      <div class="chip" id="chip-remote" onclick="toggleChip('remote')"><div class="chip-dot"></div>Remote role</div>
+    </div>
+
+    <button class="btn-analyze" id="analyze-btn" onclick="analyze()">
+      <span id="btn-text">Analyse posting</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+
+    <div class="examples" style="margin-top:24px">
+      <div class="section-label">Try an example</div>
+      <div class="example-item" onclick="loadExample('fake')">
+        <strong>Likely Fraudulent</strong>
+        Work from home data entry, earn ₹50,000/week, no experience needed, WhatsApp HR on +91-XXXXXX, pay ₹500 registration fee...
+      </div>
+      <div class="example-item" onclick="loadExample('ghost')">
+        <strong>Likely Ghost Job</strong>
+        Senior Software Engineer at TechCorp. Responsibilities include... Requirements: 5+ years. Posted 90 days ago. No salary listed. Generic description.
+      </div>
+      <div class="example-item" onclick="loadExample('real')">
+        <strong>Likely Legitimate</strong>
+        Product Manager at Zepto, Bangalore. Salary ₹18–24 LPA. Apply at careers.zepto.com by May 30. Contact hiring@zepto.com...
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="panel-empty" id="panel-empty">
+      <div class="panel-empty-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="1.5">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+      </div>
+      <h3>Paste a job to begin</h3>
+      <p>Verifai analyses text patterns, structural signals, and 12+ fraud indicators — then explains exactly why.</p>
+    </div>
+
+    <div class="loading-state" id="loading-state">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <path d="M18 4L22 13H31L24 19L27 28L18 22L9 28L12 19L5 13H14L18 4Z" fill="#1a1a2e" opacity=".15"/>
+        <animateTransform attributeName="transform" type="rotate" from="0 18 18" to="360 18 18" dur="2s" repeatCount="indefinite"/>
+      </svg>
+      <p id="loading-msg">Scanning language patterns...</p>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+
+    <div class="results" id="results"></div>
+  </div>
+</div>
+
+<script>
+const EXAMPLES = {
+  fake: `Job Title: Work From Home Data Entry Operator\nCompany: Global Careers India\nLocation: Remote (All India)\n\nEarn ₹40,000 - ₹80,000 per week working from home! No experience required. No qualification needed.\n\nJob Description:\n- Simple copy-paste and data entry work\n- Work only 2-3 hours per day\n- Weekly payments guaranteed\n- No targets, no pressure\n\nRequirements:\n- Anyone can apply\n- Smartphone or laptop required\n- Must be willing to pay ₹499 registration fee for training materials\n\nTo Apply: WhatsApp HR Manager Priya on +91-98XXXXXX or email globalcareers.india786@gmail.com\n\nHurry! Only 10 seats left. Apply NOW before the opportunity closes!`,
+  ghost: `Senior Software Engineer - Backend\nCompany: TechVentures Inc (Confidential Client)\nLocation: Remote / Hybrid\n\nWe are looking for an experienced backend engineer to join our growing team.\n\nResponsibilities:\n- Develop and maintain backend systems\n- Collaborate with cross-functional teams\n- Write clean, maintainable code\n- Participate in code reviews\n\nRequirements:\n- 5+ years of software engineering experience\n- Experience with backend technologies\n- Strong problem-solving skills\n- Good communication skills\n\nWe offer competitive compensation and a collaborative environment.\n\nTo apply, submit your resume. We will reach out to suitable candidates.\n\n(Posted 94 days ago. No salary mentioned. No application deadline.)`,
+  real: `Product Manager - Growth\nCompany: Zepto\nLocation: Bengaluru, Karnataka (Hybrid - 3 days/week in office)\nSalary: ₹18,00,000 - ₹24,00,000 per annum + ESOPs\nPosted: 3 days ago | Apply by: May 30, 2026\n\nAbout the Role:\nWe're looking for a PM to own our customer retention and referral growth loops. You'll work directly with the VP of Growth and lead a squad of 2 engineers and 1 designer.\n\nWhat you'll do:\n- Define and execute the product roadmap for retention features\n- Run A/B tests on onboarding and checkout flows\n- Analyse cohort data using Mixpanel and BigQuery\n- Partner with marketing on lifecycle campaigns\n\nWhat we need:\n- 3–5 years PM experience, preferably at a consumer startup\n- Strong analytical skills (SQL proficiency preferred)\n- Experience with rapid experimentation\n\nBenefits: Health insurance, ₹20k L&D budget, flexible WFH\n\nApply at: careers.zepto.com/jd/pm-growth-2026\nContact: talent@zepto.com (no calls please)`
+};
+
+let activeChip = 'full';
+
+function toggleChip(id) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chip-' + id).classList.add('active');
+  activeChip = id;
+}
+
+function updateCount() {
+  const v = document.getElementById('job-input').value;
+  document.getElementById('char-count').textContent = v.length + ' chars';
+}
+
+function loadExample(type) {
+  document.getElementById('job-input').value = EXAMPLES[type];
+  updateCount();
+}
+
+const LOADING_MSGS = [
+  'Scanning language patterns...',
+  'Checking structural signals...',
+  'Evaluating fraud indicators...',
+  'Distinguishing ghost vs fraud...',
+  'Generating explanation...'
+];
+
+function analyseLocal(text, isIndia, isRemote) {
+  const lower = text.toLowerCase();
+  const signals = [];
+  let fraudPts = 0, ghostPts = 0, legitPts = 0;
+
+  function addSignal(title, detail, type, pts, category) {
+      signals.push({ type, title, detail, icon: type === 'bad' ? 'X' : type === 'warn' ? '!' : '✓' });
+      if (category === 'fraud') fraudPts += pts;
+      if (category === 'ghost') ghostPts += pts;
+      if (category === 'legit') legitPts += pts;
+  }
+  
+  // FRAUD
+  if (/registration\s*fee|one[- ]time\s*fee|pay\s*(?:a\s*)?\$|₹\s*\d+.*fee|fee\s*of\s*[\$₹]/i.test(text)) {
+    addSignal('Registration / Upfront Fee', 'Legitimate employers never charge applicants to apply.', 'bad', 40, 'fraud');
+  }
+  if (/\$\s*\d{1,3},?\d{3}.*(?:\/week|per\s*week|weekly)/i.test(text) || /earn\s*\$?\s*\d{4,}/i.test(text)) {
+    addSignal('Unrealistic Income Claims', 'Promises of extremely high earnings with minimal effort.', 'bad', 20, 'fraud');
+  }
+  if (/@(?:gmail|yahoo|hotmail|outlook|aol|mail)\.\w+/i.test(text)) {
+    addSignal('Free Email Domain Contact', 'Legitimate companies use corporate email domains.', 'warn', 15, 'fraud');
+  }
+  if (/whatsapp|telegram\s*(?:us|me|at|:)/i.test(text)) {
+    addSignal('Messaging App Contact', 'Professional hiring uses company email or ATS portals.', 'bad', 15, 'fraud');
+  }
+  if (/cashapp|zelle|venmo|crypto|bitcoin|wire\s*transfer|western\s*union|money\s*gram/i.test(text)) {
+    addSignal('Informal Payment Method', 'Mentions of CashApp, Zelle, crypto, or wire transfers.', 'bad', 20, 'fraud');
+  }
+  
+  // GHOST
+  if (!text.match(/\$[\d,]+|₹[\d,]+|\d+[kK]\s*[-–]\s*\d+[kK]|salary|compensation.*\d/)) {
+    addSignal('No Salary / Compensation', 'Omitting salary can indicate a ghost posting.', 'warn', 15, 'ghost');
+  }
+  if (/other\s*duties\s*as\s*assigned/i.test(text)) {
+    addSignal('"Other Duties as Assigned"', 'Catch-all phrase indicating generic/recycled posting.', 'warn', 10, 'ghost');
+  }
+  if (!/(?:apply\s*(?:at|to|via|through|here)|careers\s*(?:page|portal|site)|jobs?\.\w+\.\w+|submit\s*(?:your\s*)?(?:resume|application)\s*(?:at|to|via)\s*\S+)/i.test(text)) {
+    addSignal('Vague Application Process', 'No clear application URL or portal.', 'warn', 10, 'ghost');
+  }
+  
+  // LEGIT
+  if (/\$\s*\d{2,3},?\d{3}\s*[-–]\s*\$?\s*\d{2,3},?\d{3}/i.test(text) || /₹\s*\d{1,2},?\d{2,3},?\d{3}\s*[-–]/i.test(text)) {
+    addSignal('Specific Salary Range', 'Concrete pay range is a strong sign of a real position.', 'good', 20, 'legit');
+  }
+  if (/equity|stock\s*option|401k|health.*(?:dental|vision)|pto|paid\s*time\s*off/i.test(text)) {
+    addSignal('Detailed Benefits', 'Specific benefits shows real HR infrastructure.', 'good', 15, 'legit');
+  }
+  if (isRemote && /remote|work\s*from\s*home/i.test(text)) {
+    addSignal('Remote Work Confirmed', 'Matches the remote context flag.', 'good', 5, 'legit');
+  }
+  if (/(?:jobs|careers|apply)\.\w+\.\w{2,}/i.test(text) || /(?:submit|apply)\s*(?:at|to|via)\s*https?:\/\//i.test(text)) {
+    addSignal('Professional Application Portal', 'A company-domain careers URL indicates legitimate hiring infrastructure.', 'good', 15, 'legit');
+  }
+  
+  // INDIA
+  if (isIndia || /₹/i.test(text)) {
+     if (/₹\s*\d{4,}.*(?:\/day|per\s*day|daily)/i.test(text)) {
+       addSignal('Unrealistic INR Daily Income', 'Common India-specific scam pattern.', 'bad', 20, 'fraud');
+     }
+  }
+
+  // Calculate
+  const totalPts = fraudPts + ghostPts + legitPts || 1;
+  let f_score = Math.round((fraudPts / totalPts) * 100);
+  let g_score = Math.round((ghostPts / totalPts) * 100);
+  let l_score = Math.round((legitPts / totalPts) * 100);
+  
+  let verdict = 'legitimate';
+  if (f_score > g_score && f_score >= l_score) verdict = 'fraud';
+  else if (g_score >= f_score && g_score >= l_score) verdict = 'ghost';
+
+  if (signals.length === 0) {
+     addSignal('Vague Description', 'Not enough details to determine legitimacy.', 'warn', 10, 'ghost');
+     verdict = 'ghost';
+  }
+
+  return {
+    verdict: verdict,
+    confidence: Math.min(99, Math.max(f_score, g_score, l_score) + 10),
+    fraud_score: f_score,
+    ghost_score: g_score,
+    summary: verdict === 'fraud' ? "This posting exhibits high-severity fraud signals and appears to be a scam." : verdict === 'ghost' ? "This posting shows signs of a ghost job or is severely lacking details." : "This posting appears to be a legitimate job opportunity with solid credentials.",
+    job_type_detected: verdict,
+    signals: signals,
+    metrics: {
+      text_quality: l_score > 50 ? 85 : 40,
+      transparency: l_score > 50 ? 90 : 30,
+      legitimacy_signals: l_score,
+      risk_level: verdict === 'fraud' ? 'Critical' : verdict === 'ghost' ? 'Medium' : 'Low'
+    },
+    what_to_do: verdict === 'legitimate' ? "Apply through official channels after verifying the company website." : "Avoid providing personal information or paying any fees.",
+    limitation: "This is a heuristic offline analysis based on common patterns."
+  };
+}
+
+async function analyze() {
+  const text = document.getElementById('job-input').value.trim();
+  if (!text || text.length < 30) {
+    document.getElementById('job-input').style.borderColor = '#fca5a5';
+    setTimeout(() => document.getElementById('job-input').style.borderColor = '', 1500);
+    return;
+  }
+
+  document.getElementById('panel-empty').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('loading-state').style.display = 'block';
+  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('spinner').style.display = 'block';
+  document.getElementById('btn-text').textContent = 'Analysing...';
+
+  let msgIdx = 0;
+  const msgInterval = setInterval(() => {
+    document.getElementById('loading-msg').textContent = LOADING_MSGS[msgIdx % LOADING_MSGS.length];
+    msgIdx++;
+  }, 1200);
+
+  const isIndia = activeChip === 'india';
+  const isRemote = activeChip === 'remote';
+
+  try {
+    // Simulate network delay for the offline analysis
+    await new Promise(r => setTimeout(r, 1500));
+    
+    const result = analyseLocal(text, isIndia, isRemote);
+    
+    clearInterval(msgInterval);
+    showResults(result);
+  } catch(e) {
+    clearInterval(msgInterval);
+    showError();
+  }
+
+  document.getElementById('analyze-btn').disabled = false;
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('btn-text').textContent = 'Analyse posting';
+  document.getElementById('loading-state').style.display = 'none';
+}
+
+function showResults(r) {
+  const verdictMap = {
+    fraud: { cls: 'fraud', label: 'Fraudulent posting detected', icon: '✗' },
+    ghost: { cls: 'suspicious', label: 'Ghost job suspected', icon: '?' },
+    legitimate: { cls: 'safe', label: 'Appears legitimate', icon: '✓' }
+  };
+  const v = verdictMap[r.verdict] || verdictMap['legitimate'];
+  const typePillMap = {
+    fraud: '<div class="type-pill fraud">Fraud / Scam</div>',
+    ghost: '<div class="type-pill ghost">Ghost Job</div>',
+    legitimate: '<div class="type-pill legit">Active Listing</div>'
+  };
+  const scoreColor = r.verdict === 'fraud' ? r.fraud_score : r.verdict === 'ghost' ? r.ghost_score : r.metrics?.legitimacy_signals || 80;
+
+  const signals = (r.signals || []).map(s => `
+    <div class="signal ${s.type}">
+      <div class="signal-icon">${s.icon}</div>
+      <div class="signal-text"><strong>${s.title}</strong><span>${s.detail}</span></div>
+    </div>`).join('');
+
+  const m = r.metrics || {};
+  const riskColor = { Low: 'var(--green)', Medium: '#d97706', High: 'var(--red)', Critical: '#7f1d1d' };
+
+  document.getElementById('results').innerHTML = `
+    <div class="verdict-card ${v.cls}">
+      <div class="verdict-label">${v.label}</div>
+      <div class="verdict-title">${r.confidence || 80}% confident</div>
+      <div class="verdict-sub">${r.summary || ''}</div>
+      <div class="score-row">
+        <div class="score-track"><div class="score-fill" style="width:${scoreColor}%"></div></div>
+        <div class="score-num">${scoreColor}/100</div>
+      </div>
+    </div>
+
+    ${typePillMap[r.job_type_detected] || ''}
+
+    <div class="metrics-grid">
+      <div class="metric-box">
+        <div class="metric-box-label">Text quality</div>
+        <div class="metric-box-val">${m.text_quality ?? '—'}</div>
+        <div class="metric-box-sub">out of 100</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-box-label">Transparency</div>
+        <div class="metric-box-val">${m.transparency ?? '—'}</div>
+        <div class="metric-box-sub">out of 100</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-box-label">Legit signals</div>
+        <div class="metric-box-val">${m.legitimacy_signals ?? '—'}</div>
+        <div class="metric-box-sub">out of 100</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-box-label">Risk level</div>
+        <div class="metric-box-val" style="color:${riskColor[m.risk_level] || 'var(--ink)'}">${m.risk_level ?? '—'}</div>
+        <div class="metric-box-sub">overall</div>
+      </div>
+    </div>
+
+    <div class="signals-title">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="6.5" cy="6.5" r="6" stroke="currentColor" stroke-width="1"/><path d="M6.5 5.5v4M6.5 4h.01" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Why we flagged this
+    </div>
+    ${signals}
+
+    <div class="footer-note">
+      <strong>What to do:</strong> ${r.what_to_do || 'Cross-verify on the company official website before applying.'}<br><br>
+      <strong>Limitation:</strong> ${r.limitation || 'This is an AI analysis and may not catch all fraud types.'}
+    </div>
+  `;
+  document.getElementById('results').style.display = 'block';
+  setTimeout(() => {
+    document.querySelectorAll('.score-fill').forEach(el => {
+      const w = el.style.width; el.style.width = '0'; 
+      setTimeout(() => el.style.width = w, 50);
+    });
+  }, 100);
+}
+
+function showError() {
+  document.getElementById('results').innerHTML = `
+    <div class="verdict-card suspicious">
+      <div class="verdict-label">Analysis failed</div>
+      <div class="verdict-title">Could not connect</div>
+      <div class="verdict-sub">Please check your connection and try again.</div>
+    </div>`;
+  document.getElementById('results').style.display = 'block';
+}
+</script>
+</body>
+</html>

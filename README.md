@@ -13,12 +13,6 @@ Verifai is a hybrid project designed to detect fraudulent job postings using Mac
 2. **Automated Reporting (`generate_report.py`)**
    - Automatically generates a comprehensive Word document (`Fake_Job_Detection_Report.docx`) detailing the methodology, results, feature importance, and conclusions.
 
-3. **Web Application (`index.html` & `verifai-app/`)**
-   - **ORBIT SCAN**: A frontend interface (available as a Next.js app and a standalone HTML file) that allows users to paste job postings and receive real-time analysis.
-   - **Heuristic Engine**: Offline capability to detect common fraud patterns (e.g., upfront fees, unrealistic salary, messaging app contact) and distinguish between "Legitimate", "Ghost Jobs", and "Fraudulent" listings.
-
----
-
 ## 📊 System Architecture & Flowchart
 
 ```mermaid
